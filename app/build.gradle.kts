@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.korsanhazinesi"
     compileSdk {
-        version = release(36) {
+        version = release(37) {
             minorApiLevel = 1
         }
     }
@@ -53,4 +53,10 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // ViewModel + Compose entegrasyonu (StateFlow toplamak için)
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+
+    // Birim testler (CoreAlgorithmsTest)
+    testImplementation("junit:junit:4.13.2")
 }
