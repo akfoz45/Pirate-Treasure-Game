@@ -1,0 +1,71 @@
+
+# ==============================
+# Gradle
+# ==============================
+.gradle/
+build/
+**/build/
+gradle-app.setting
+
+# ==============================
+# Android Studio / IntelliJ IDEA
+# ==============================
+*.iml
+.idea/
+!.idea/codeStyles/
+!.idea/inspectionProfiles/
+
+# ==============================
+# Android Local Configuration
+# ==============================
+local.properties
+
+# ==============================
+# Android Build
+# ==============================
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# ==============================
+# Kotlin
+# ==============================
+*.class
+*.kotlin_module
+
+# ==============================
+# Signing Keys
+# ==============================
+*.jks
+*.keystore
+
+# ==============================
+# Generated Files
+# ==============================
+generated/
+out/
+bin/
+
+# ==============================
+# Environment Variables / Secrets
+# ==============================
+.env
+.env.*
+!.env.example
+
+# ==============================
+# Logs / Temporary Files
+# ==============================
+*.log
+*.tmp
+*.swp
+*.bak
+
+# ==============================
+# Operating System
+# ==============================
+.DS_Store
+Thumbs.db
+desktop.ini
