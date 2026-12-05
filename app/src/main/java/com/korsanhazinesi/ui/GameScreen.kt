@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -28,11 +29,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.korsanhazinesi.domain.model.OpponentMode
 import com.korsanhazinesi.domain.model.Player
+import kotlinx.coroutines.launch
 
 @Composable
 fun GameScreen(
@@ -178,7 +182,7 @@ fun GameScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Neden bu sandık? Butonu (4. aşamada detay ekranı bağlanacak)
+            // Neden bu sandık? Butonu
             OutlinedButton(
                 onClick = viewModel::openExplanation,
                 enabled = state.canShowExplanation,
@@ -192,6 +196,16 @@ fun GameScreen(
                     fontWeight = FontWeight.Medium
                 )
             }
+        }
+    }
+
+    // Zor Mod DP Açıklama Ekranı
+    if (state.isExplanationVisible) {
+        state.lastComputerDecision?.let { decision ->
+            ExplanationSheet(
+                decision = decision,
+                onDismiss = viewModel::closeExplanation
+            )
         }
     }
 }
@@ -377,33 +391,64 @@ private fun ChestRow(
     onPickLeft: () -> Unit,
     onPickRight: () -> Unit
 ) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        itemsIndexed(chests) { index, gold ->
-            val isLeftEdge = index == 0
-            val isRightEdge = index == chests.lastIndex
-            val isSelectable = isLeftEdge || isRightEdge
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
 
-            ChestItem(
-                gold = gold,
-                isSelectable = isSelectable,
-                edgeLabel = when {
-                    isLeftEdge && isRightEdge -> "SON"
-                    isLeftEdge -> "SOL"
-                    isRightEdge -> "SAĞ"
-                    else -> null
-                },
-                onClick = {
-                    if (!canHumanPlay) return@ChestItem
-                    when {
-                        isLeftEdge -> onPickLeft()
-                        isRightEdge -> onPickRight()
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (chests.size > 6) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                TextButton(
+                    onClick = {
+                        coroutineScope.launch { listState.animateScrollToItem(0) }
                     }
+                ) {
+                    Text("← Sol uca git")
                 }
-            )
+                TextButton(
+                    onClick = {
+                        coroutineScope.launch { listState.animateScrollToItem(chests.lastIndex) }
+                    }
+                ) {
+                    Text("Sağ uca git →")
+                }
+            }
+        }
+
+        LazyRow(
+            state = listState,
+            contentPadding = PaddingValues(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            itemsIndexed(chests) { index, gold ->
+                val isLeftEdge = index == 0
+                val isRightEdge = index == chests.lastIndex
+                val isSelectable = isLeftEdge || isRightEdge
+
+                ChestItem(
+                    gold = gold,
+                    isSelectable = isSelectable,
+                    edgeLabel = when {
+                        isLeftEdge && isRightEdge -> "SON"
+                        isLeftEdge -> "SOL"
+                        isRightEdge -> "SAĞ"
+                        else -> null
+                    },
+                    onClick = {
+                        if (!canHumanPlay) return@ChestItem
+                        when {
+                            isLeftEdge -> onPickLeft()
+                            isRightEdge -> onPickRight()
+                        }
+                    }
+                )
+            }
         }
     }
 }
