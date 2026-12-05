@@ -18,13 +18,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            KorsanHazinesiTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+            KorsanHazinesiTheme { // Projendeki mevcut tema adı neyse onu koru
+                GameScreen()
             }
         }
     }
