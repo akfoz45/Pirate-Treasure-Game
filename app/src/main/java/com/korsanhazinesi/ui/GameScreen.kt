@@ -1,0 +1,476 @@
+package com.korsanhazinesi.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.korsanhazinesi.domain.model.OpponentMode
+import com.korsanhazinesi.domain.model.Player
+
+@Composable
+fun GameScreen(
+    viewModel: GameViewModel = viewModel()
+) {
+    val state by viewModel.uiState.collectAsState()
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Başlık
+            Text(
+                text = "Korsan Hazinesi",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Bölüm ve Mod Seçicileri
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                LevelSelector(
+                    selectedLevel = state.level,
+                    onLevelSelected = viewModel::selectLevel,
+                    modifier = Modifier.weight(1f)
+                )
+                ModeSelector(
+                    selectedMode = state.mode,
+                    onModeSelected = viewModel::selectMode,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Skor Kartları
+            ScoreBoard(
+                humanScore = state.humanScore,
+                computerScore = state.computerScore
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Sıra / Sonuç Göstergesi
+            StatusBanner(
+                state = state,
+                onRestart = viewModel::restartLevel
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Kalan Sandık Bilgisi
+            Text(
+                text = "Kalan sandık: ${state.remainingChests.size} / ${state.chests.size}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Yatay Kaydırılabilir Sandık Şeridi
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                if (state.remainingChests.isNotEmpty()) {
+                    ChestRow(
+                        chests = state.remainingChests,
+                        canHumanPlay = state.canHumanPlay,
+                        onPickLeft = viewModel::pickLeft,
+                        onPickRight = viewModel::pickRight
+                    )
+                } else {
+                    Text(
+                        text = "Tüm sandıklar toplandı!",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Sabit Sol / Sağ Seçim Butonları
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                val leftGold = state.remainingChests.firstOrNull()
+                val rightGold = state.remainingChests.lastOrNull()
+
+                Button(
+                    onClick = viewModel::pickLeft,
+                    enabled = state.canHumanPlay && leftGold != null,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = if (leftGold != null) "Solu al ($leftGold)" else "Solu al",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Button(
+                    onClick = viewModel::pickRight,
+                    enabled = state.canHumanPlay && rightGold != null,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = if (rightGold != null) "Sağı al ($rightGold)" else "Sağı al",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Neden bu sandık? Butonu (4. aşamada detay ekranı bağlanacak)
+            OutlinedButton(
+                onClick = viewModel::openExplanation,
+                enabled = state.canShowExplanation,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = "Neden bu sandık?",
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LevelSelector(
+    selectedLevel: Int,
+    onLevelSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box(modifier = modifier) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp)
+        ) {
+            Text("Bölüm $selectedLevel ▼")
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = 320.dp)
+        ) {
+            for (level in 1..200) {
+                DropdownMenuItem(
+                    text = { Text("Bölüm $level") },
+                    onClick = {
+                        expanded = false
+                        onLevelSelected(level)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeSelector(
+    selectedMode: OpponentMode,
+    onModeSelected: (OpponentMode) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val shortLabel = when (selectedMode) {
+        OpponentMode.EASY -> "Kolay"
+        OpponentMode.MEDIUM -> "Orta"
+        OpponentMode.HARD -> "Zor"
+    }
+
+    Box(modifier = modifier) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp)
+        ) {
+            Text("$shortLabel ▼")
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            OpponentMode.entries.forEach { mode ->
+                DropdownMenuItem(
+                    text = { Text(mode.label) },
+                    onClick = {
+                        expanded = false
+                        onModeSelected(mode)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScoreBoard(
+    humanScore: Int,
+    computerScore: Int
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        ScoreCard(
+            title = "Oyuncu",
+            score = humanScore,
+            modifier = Modifier.weight(1f)
+        )
+        ScoreCard(
+            title = "Bilgisayar",
+            score = computerScore,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun ScoreCard(
+    title: String,
+    score: Int,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = score.toString(),
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusBanner(
+    state: GameUiState,
+    onRestart: () -> Unit
+) {
+    val statusText = when {
+        state.isGameOver -> when (state.result) {
+            GameResult.HUMAN_WIN -> "Kazandınız!"
+            GameResult.COMPUTER_WIN -> "Bilgisayar kazandı!"
+            GameResult.DRAW -> "Oyun berabere!"
+            null -> "Oyun bitti"
+        }
+        state.isComputerThinking || state.currentTurn == Player.COMPUTER -> "Bilgisayar düşünüyor..."
+        else -> "Sıra sizde"
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+                textAlign = if (state.isGameOver) TextAlign.Start else TextAlign.Center
+            )
+            if (state.isGameOver) {
+                Spacer(modifier = Modifier.width(8.dp))
+                OutlinedButton(onClick = onRestart) {
+                    Text("Tekrar Oyna")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChestRow(
+    chests: List<Int>,
+    canHumanPlay: Boolean,
+    onPickLeft: () -> Unit,
+    onPickRight: () -> Unit
+) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        itemsIndexed(chests) { index, gold ->
+            val isLeftEdge = index == 0
+            val isRightEdge = index == chests.lastIndex
+            val isSelectable = isLeftEdge || isRightEdge
+
+            ChestItem(
+                gold = gold,
+                isSelectable = isSelectable,
+                edgeLabel = when {
+                    isLeftEdge && isRightEdge -> "SON"
+                    isLeftEdge -> "SOL"
+                    isRightEdge -> "SAĞ"
+                    else -> null
+                },
+                onClick = {
+                    if (!canHumanPlay) return@ChestItem
+                    when {
+                        isLeftEdge -> onPickLeft()
+                        isRightEdge -> onPickRight()
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChestItem(
+    gold: Int,
+    isSelectable: Boolean,
+    edgeLabel: String?,
+    onClick: () -> Unit
+) {
+    val borderColor = if (isSelectable) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+
+    val containerColor = if (isSelectable) {
+        MaterialTheme.colorScheme.surface
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    }
+
+    Card(
+        modifier = Modifier
+            .width(84.dp)
+            .height(112.dp)
+            .alpha(if (isSelectable) 1f else 0.55f)
+            .clickable(enabled = isSelectable, onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(if (isSelectable) 2.dp else 1.dp, borderColor),
+        colors = CardDefaults.cardColors(containerColor = containerColor)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            if (edgeLabel != null) {
+                Text(
+                    text = edgeLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .background(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(6.dp)
+                        )
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            } else {
+                Spacer(modifier = Modifier.height(18.dp))
+            }
+
+            Text(
+                text = "🧰",
+                fontSize = 26.sp
+            )
+
+            Text(
+                text = gold.toString(),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
