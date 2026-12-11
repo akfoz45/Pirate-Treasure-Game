@@ -1,5 +1,11 @@
 package com.korsanhazinesi.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,13 +18,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -47,10 +55,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.korsanhazinesi.domain.model.OpponentMode
 import com.korsanhazinesi.domain.model.Player
+import com.korsanhazinesi.domain.model.Side
+import com.korsanhazinesi.ui.components.TreasureChestIcon
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.material3.AlertDialog
 
 @Composable
 fun GameScreen(
@@ -107,7 +114,8 @@ fun GameScreen(
             // Sıra / Sonuç Göstergesi
             StatusBanner(
                 state = state,
-                onRestart = viewModel::restartLevel
+                onRestart = viewModel::restartLevel,
+                onNextLevel = viewModel::nextLevel
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -378,11 +386,20 @@ private fun ScoreCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = score.toString(),
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold
-            )
+            AnimatedContent(
+                targetState = score,
+                transitionSpec = {
+                    (slideInVertically { -it } + fadeIn()) togetherWith
+                            (slideOutVertically { it } + fadeOut())
+                },
+                label = "score_anim"
+            ) { animatedScore ->
+                Text(
+                    text = animatedScore.toString(),
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }
@@ -390,7 +407,8 @@ private fun ScoreCard(
 @Composable
 private fun StatusBanner(
     state: GameUiState,
-    onRestart: () -> Unit
+    onRestart: () -> Unit,
+    onNextLevel: () -> Unit
 ) {
     val statusText = when {
         state.isGameOver -> when (state.result) {
@@ -403,29 +421,52 @@ private fun StatusBanner(
         else -> "Sıra sizde"
     }
 
+    val lastMoveText = state.moveHistory.lastOrNull()?.let { last ->
+        val actor = if (last.player == Player.HUMAN) "Siz" else "Bilgisayar"
+        val side = if (last.side == Side.LEFT) "soldan" else "sağdan"
+        "Son hamle: $actor $side ${last.gold} altın aldı"
+    }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.secondaryContainer
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = statusText,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-                textAlign = if (state.isGameOver) TextAlign.Start else TextAlign.Center
+                textAlign = TextAlign.Center
             )
+
+            if (lastMoveText != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = lastMoveText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                )
+            }
+
             if (state.isGameOver) {
-                Spacer(modifier = Modifier.width(8.dp))
-                OutlinedButton(onClick = onRestart) {
-                    Text("Tekrar Oyna")
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(onClick = onRestart) {
+                        Text("Tekrar Oyna")
+                    }
+                    if (state.level < 200) {
+                        Button(onClick = onNextLevel) {
+                            Text("Sonraki Bölüm →")
+                        }
+                    }
                 }
             }
         }
@@ -474,12 +515,16 @@ private fun ChestRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            itemsIndexed(chests) { index, gold ->
+            itemsIndexed(
+                items = chests,
+                key = { _, gold -> gold }
+            ) { index, gold ->
                 val isLeftEdge = index == 0
                 val isRightEdge = index == chests.lastIndex
                 val isSelectable = isLeftEdge || isRightEdge
 
                 ChestItem(
+                    modifier = Modifier.animateItem(),
                     gold = gold,
                     isSelectable = isSelectable,
                     edgeLabel = when {
@@ -506,7 +551,8 @@ private fun ChestItem(
     gold: Int,
     isSelectable: Boolean,
     edgeLabel: String?,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val borderColor = if (isSelectable) {
         MaterialTheme.colorScheme.primary
@@ -521,7 +567,7 @@ private fun ChestItem(
     }
 
     Card(
-        modifier = Modifier
+        modifier = modifier
             .width(84.dp)
             .height(112.dp)
             .alpha(if (isSelectable) 1f else 0.55f)
@@ -554,9 +600,9 @@ private fun ChestItem(
                 Spacer(modifier = Modifier.height(18.dp))
             }
 
-            Text(
-                text = "🧰",
-                fontSize = 26.sp
+            TreasureChestIcon(
+                size = 34.dp,
+                isHighlighted = isSelectable
             )
 
             Text(
