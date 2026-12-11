@@ -28,6 +28,7 @@ data class GameUiState(
     val result: GameResult? = null,
     val moveHistory: List<MoveRecord> = emptyList(),
     val isHistoryVisible: Boolean = false,
+    val completedLevelKeys: Set<String> = emptySet(),
 ) {
     val remainingChests: List<Int>
         get() = if (leftIndex in chests.indices && rightIndex in chests.indices && leftIndex <= rightIndex) {
@@ -41,4 +42,11 @@ data class GameUiState(
 
     val canShowExplanation: Boolean
         get() = mode == OpponentMode.HARD && lastComputerDecision != null
+
+    fun isCompleted(targetLevel: Int, targetMode: OpponentMode = mode): Boolean {
+        return "${targetLevel}_${targetMode.name}" in completedLevelKeys
+    }
+
+    val completedCountInCurrentMode: Int
+        get() = completedLevelKeys.count { it.endsWith("_${mode.name}") }
 }

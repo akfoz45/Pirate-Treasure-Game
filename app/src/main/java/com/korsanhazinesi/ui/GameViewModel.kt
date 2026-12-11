@@ -1,6 +1,5 @@
 package com.korsanhazinesi.ui
 
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.korsanhazinesi.domain.DynamicProgrammingOpponent
 import com.korsanhazinesi.domain.GreedyOpponent
@@ -19,13 +18,19 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 import com.korsanhazinesi.domain.model.MoveRecord
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import com.korsanhazinesi.data.ProgressRepository
 
 class GameViewModel(
-    private val levelGenerator: LevelGenerator = LevelGenerator(),
-    private val randomOpponent: OpponentStrategy = RandomOpponent(),
-    private val greedyOpponent: OpponentStrategy = GreedyOpponent(),
-    private val dpOpponent: DynamicProgrammingOpponent = DynamicProgrammingOpponent()
-) : ViewModel() {
+    application: Application
+) : AndroidViewModel(application) {
+
+    private val levelGenerator = LevelGenerator()
+    private val randomOpponent: OpponentStrategy = RandomOpponent()
+    private val greedyOpponent: OpponentStrategy = GreedyOpponent()
+    private val dpOpponent = DynamicProgrammingOpponent()
+    private val progressRepository = ProgressRepository(application.applicationContext)
 
     private val _uiState = MutableStateFlow(GameUiState())
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
@@ -33,6 +38,11 @@ class GameViewModel(
     private var computerTurnJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            progressRepository.completedLevelKeys.collect { keys ->
+                _uiState.update { it.copy(completedLevelKeys = keys) }
+            }
+        }
         startLevel(level = 1, mode = OpponentMode.HARD)
     }
 
@@ -75,6 +85,7 @@ class GameViewModel(
         val config = levelGenerator.generate(level)
         dpOpponent.prepareLevel(config.chests)
 
+        val currentCompleted = _uiState.value.completedLevelKeys
         _uiState.value = GameUiState(
             level = config.level,
             mode = mode,
@@ -89,7 +100,8 @@ class GameViewModel(
             lastComputerDecision = null,
             isExplanationVisible = false,
             isGameOver = false,
-            result = null
+            result = null,
+            completedLevelKeys = currentCompleted
         )
 
         if (config.startingPlayer == Player.COMPUTER) {
@@ -129,7 +141,13 @@ class GameViewModel(
             )
         }
 
-        if (!gameOver) {
+        if (gameOver) {
+            if (computeResult(newHumanScore, state.computerScore) == GameResult.HUMAN_WIN) {
+                viewModelScope.launch {
+                    progressRepository.markLevelCompleted(state.level, state.mode)
+                }
+            }
+        } else {
             triggerComputerTurn()
         }
     }
@@ -175,6 +193,8 @@ class GameViewModel(
                 gold = pickedGold
             )
 
+            val finalResult = if (gameOver) computeResult(state.humanScore, newComputerScore) else null
+
             _uiState.update {
                 it.copy(
                     leftIndex = newLeft,
@@ -185,8 +205,12 @@ class GameViewModel(
                     lastComputerDecision = decision,
                     isGameOver = gameOver,
                     moveHistory = it.moveHistory + newRecord,
-                    result = if (gameOver) computeResult(state.humanScore, newComputerScore) else null
+                    result = finalResult
                 )
+            }
+
+            if (finalResult == GameResult.HUMAN_WIN) {
+                progressRepository.markLevelCompleted(state.level, state.mode)
             }
         }
     }
