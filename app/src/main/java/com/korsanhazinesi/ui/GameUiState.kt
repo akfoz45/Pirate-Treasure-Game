@@ -3,6 +3,7 @@ package com.korsanhazinesi.ui
 import com.korsanhazinesi.domain.model.MoveDecision
 import com.korsanhazinesi.domain.model.OpponentMode
 import com.korsanhazinesi.domain.model.Player
+import com.korsanhazinesi.domain.model.MoveRecord
 
 enum class GameResult {
     HUMAN_WIN,
@@ -24,7 +25,9 @@ data class GameUiState(
     val lastComputerDecision: MoveDecision? = null,
     val isExplanationVisible: Boolean = false,
     val isGameOver: Boolean = false,
-    val result: GameResult? = null
+    val result: GameResult? = null,
+    val moveHistory: List<MoveRecord> = emptyList(),
+    val isHistoryVisible: Boolean = false,
 ) {
     val remainingChests: List<Int>
         get() = if (leftIndex in chests.indices && rightIndex in chests.indices && leftIndex <= rightIndex) {

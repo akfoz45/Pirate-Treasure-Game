@@ -179,6 +179,21 @@ fun ExplanationSheet(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
                 )
             }
+
+            decision.alternativeHint?.let { hint ->
+                Spacer(modifier = Modifier.height(12.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Text(
+                        text = "💡 $hint",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                    )
+                }
+            }
         }
     }
 }
