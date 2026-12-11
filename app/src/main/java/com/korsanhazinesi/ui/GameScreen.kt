@@ -91,6 +91,8 @@ fun GameScreen(
             ) {
                 LevelSelector(
                     selectedLevel = state.level,
+                    completedCount = state.completedCountInCurrentMode,
+                    isLevelCompleted = { lvl -> state.isCompleted(lvl) },
                     onLevelSelected = viewModel::selectLevel,
                     modifier = Modifier.weight(1f)
                 )
@@ -241,6 +243,8 @@ fun GameScreen(
 @Composable
 private fun LevelSelector(
     selectedLevel: Int,
+    completedCount: Int,
+    isLevelCompleted: (Int) -> Boolean,
     onLevelSelected: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -257,7 +261,16 @@ private fun LevelSelector(
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            title = { Text("Bölüm Seç (1 - 200)") },
+            title = {
+                Column {
+                    Text("Bölüm Seç (1 - 200)")
+                    Text(
+                        text = "Bu modda kazanılan: $completedCount / 200",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
             text = {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(4),
@@ -268,6 +281,8 @@ private fun LevelSelector(
                     items(200) { index ->
                         val level = index + 1
                         val isSelected = level == selectedLevel
+                        val isCompleted = isLevelCompleted(level)
+
                         OutlinedButton(
                             onClick = {
                                 showDialog = false
@@ -277,16 +292,17 @@ private fun LevelSelector(
                             shape = RoundedCornerShape(8.dp),
                             border = BorderStroke(
                                 width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.outlineVariant
+                                color = when {
+                                    isSelected -> MaterialTheme.colorScheme.primary
+                                    isCompleted -> MaterialTheme.colorScheme.tertiary
+                                    else -> MaterialTheme.colorScheme.outlineVariant
                                 }
                             )
                         ) {
                             Text(
-                                text = level.toString(),
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                text = if (isCompleted) "$level ✓" else level.toString(),
+                                fontWeight = if (isSelected || isCompleted) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 13.sp
                             )
                         }
                     }
