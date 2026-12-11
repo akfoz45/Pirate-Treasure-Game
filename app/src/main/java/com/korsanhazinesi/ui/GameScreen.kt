@@ -48,6 +48,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.korsanhazinesi.domain.model.OpponentMode
 import com.korsanhazinesi.domain.model.Player
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.material3.AlertDialog
 
 @Composable
 fun GameScreen(
@@ -182,19 +185,29 @@ fun GameScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Neden bu sandık? Butonu
-            OutlinedButton(
-                onClick = viewModel::openExplanation,
-                enabled = state.canShowExplanation,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(12.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = "Neden bu sandık?",
-                    fontWeight = FontWeight.Medium
-                )
+                OutlinedButton(
+                    onClick = viewModel::openExplanation,
+                    enabled = state.canShowExplanation,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Neden bu sandık?", fontWeight = FontWeight.Medium)
+                }
+
+                OutlinedButton(
+                    onClick = viewModel::openHistory,
+                    enabled = state.moveHistory.isNotEmpty(),
+                    modifier = Modifier.height(48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Geçmiş (${state.moveHistory.size})")
+                }
             }
         }
     }
@@ -208,6 +221,13 @@ fun GameScreen(
             )
         }
     }
+    if (state.isHistoryVisible) {
+        MoveHistorySheet(
+            history = state.moveHistory,
+            onDismiss = viewModel::closeHistory
+        )
+    }
+
 }
 
 @Composable
@@ -216,32 +236,60 @@ private fun LevelSelector(
     onLevelSelected: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var showDialog by remember { mutableStateOf(false) }
 
-    Box(modifier = modifier) {
-        OutlinedButton(
-            onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp)
-        ) {
-            Text("Bölüm $selectedLevel ▼")
-        }
+    OutlinedButton(
+        onClick = { showDialog = true },
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp)
+    ) {
+        Text("Bölüm $selectedLevel ▼")
+    }
 
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.heightIn(max = 320.dp)
-        ) {
-            for (level in 1..200) {
-                DropdownMenuItem(
-                    text = { Text("Bölüm $level") },
-                    onClick = {
-                        expanded = false
-                        onLevelSelected(level)
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text("Bölüm Seç (1 - 200)") },
+            text = {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4),
+                    modifier = Modifier.height(360.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(200) { index ->
+                        val level = index + 1
+                        val isSelected = level == selectedLevel
+                        OutlinedButton(
+                            onClick = {
+                                showDialog = false
+                                onLevelSelected(level)
+                            },
+                            contentPadding = PaddingValues(0.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                }
+                            )
+                        ) {
+                            Text(
+                                text = level.toString(),
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
                     }
-                )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text("Kapat")
+                }
             }
-        }
+        )
     }
 }
 
