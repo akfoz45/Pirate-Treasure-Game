@@ -49,6 +49,13 @@ class GameViewModel(
         startLevel(level = _uiState.value.level, mode = _uiState.value.mode)
     }
 
+    fun nextLevel() {
+        val next = _uiState.value.level + 1
+        if (next <= 200) {
+            startLevel(level = next, mode = _uiState.value.mode)
+        }
+    }
+
     fun pickLeft() = makeHumanMove(Side.LEFT)
 
     fun pickRight() = makeHumanMove(Side.RIGHT)
