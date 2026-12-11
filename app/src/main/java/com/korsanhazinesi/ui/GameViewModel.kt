@@ -18,12 +18,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.random.Random
+import com.korsanhazinesi.domain.model.MoveRecord
 
 class GameViewModel(
     private val levelGenerator: LevelGenerator = LevelGenerator(),
     private val randomOpponent: OpponentStrategy = RandomOpponent(),
     private val greedyOpponent: OpponentStrategy = GreedyOpponent(),
-    private val dpOpponent: OpponentStrategy = DynamicProgrammingOpponent()
+    private val dpOpponent: DynamicProgrammingOpponent = DynamicProgrammingOpponent()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(GameUiState())
@@ -65,6 +66,7 @@ class GameViewModel(
     private fun startLevel(level: Int, mode: OpponentMode) {
         computerTurnJob?.cancel()
         val config = levelGenerator.generate(level)
+        dpOpponent.prepareLevel(config.chests)
 
         _uiState.value = GameUiState(
             level = config.level,
@@ -101,6 +103,12 @@ class GameViewModel(
         val newRight = if (side == Side.RIGHT) state.rightIndex - 1 else state.rightIndex
         val newHumanScore = state.humanScore + pickedGold
         val gameOver = newLeft > newRight
+        val newRecord = MoveRecord(
+            turnNumber = state.moveHistory.size + 1,
+            player = Player.HUMAN,
+            side = side,
+            gold = pickedGold
+        )
 
         _uiState.update {
             it.copy(
@@ -109,6 +117,7 @@ class GameViewModel(
                 humanScore = newHumanScore,
                 currentTurn = Player.COMPUTER,
                 isGameOver = gameOver,
+                moveHistory = it.moveHistory + newRecord,
                 result = if (gameOver) computeResult(newHumanScore, state.computerScore) else null
             )
         }
@@ -152,6 +161,12 @@ class GameViewModel(
             val newRight = if (decision.chosenSide == Side.RIGHT) state.rightIndex - 1 else state.rightIndex
             val newComputerScore = state.computerScore + pickedGold
             val gameOver = newLeft > newRight
+            val newRecord = MoveRecord(
+                turnNumber = state.moveHistory.size + 1,
+                player = Player.COMPUTER,
+                side = decision.chosenSide,
+                gold = pickedGold
+            )
 
             _uiState.update {
                 it.copy(
@@ -162,6 +177,7 @@ class GameViewModel(
                     isComputerThinking = false,
                     lastComputerDecision = decision,
                     isGameOver = gameOver,
+                    moveHistory = it.moveHistory + newRecord,
                     result = if (gameOver) computeResult(state.humanScore, newComputerScore) else null
                 )
             }
@@ -174,5 +190,13 @@ class GameViewModel(
             computerScore > humanScore -> GameResult.COMPUTER_WIN
             else -> GameResult.DRAW
         }
+    }
+
+    fun openHistory() {
+        _uiState.update { it.copy(isHistoryVisible = true) }
+    }
+
+    fun closeHistory() {
+        _uiState.update { it.copy(isHistoryVisible = false) }
     }
 }

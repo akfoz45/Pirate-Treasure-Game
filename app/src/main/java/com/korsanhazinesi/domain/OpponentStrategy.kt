@@ -53,6 +53,16 @@ class GreedyOpponent : OpponentStrategy {
 
 class DynamicProgrammingOpponent : OpponentStrategy {
 
+    private var cachedChests: List<Int>? = null
+    private var cachedDpTable: Array<IntArray>? = null
+
+    fun prepareLevel(chests: List<Int>) {
+        if (cachedChests != chests) {
+            cachedChests = chests.toList()
+            cachedDpTable = buildDpTable(chests)
+        }
+    }
+
     fun buildDpTable(chests: List<Int>): Array<IntArray> {
         val n = chests.size
         val dp = Array(n) { IntArray(n) }
@@ -83,7 +93,8 @@ class DynamicProgrammingOpponent : OpponentStrategy {
             "Geçersiz aralık: left=$left, right=$right, size=${chests.size}"
         }
 
-        val dp = buildDpTable(chests)
+        prepareLevel(chests)
+        val dp = cachedDpTable!!
         val slice = chests.subList(left, right + 1).toList()
 
         val leftDiff = if (left + 1 <= right) {
@@ -99,12 +110,40 @@ class DynamicProgrammingOpponent : OpponentStrategy {
         }
 
         val chosen = if (leftDiff >= rightDiff) Side.LEFT else Side.RIGHT
+        val hint = buildAlternativeHint(chests, dp, left, right, chosen)
 
         return MoveDecision(
             chosenSide = chosen,
             boardSlice = slice,
             leftExpectedDiff = leftDiff,
-            rightExpectedDiff = rightDiff
+            rightExpectedDiff = rightDiff,
+            alternativeHint = hint
         )
+    }
+
+    private fun buildAlternativeHint(
+        chests: List<Int>,
+        dp: Array<IntArray>,
+        left: Int,
+        right: Int,
+        chosen: Side
+    ): String? {
+        if (left >= right) return null
+
+        val unchosenSide = if (chosen == Side.LEFT) Side.RIGHT else Side.LEFT
+        val unchosenGold = if (unchosenSide == Side.LEFT) chests[left] else chests[right]
+        val nextLeft = if (unchosenSide == Side.LEFT) left + 1 else left
+        val nextRight = if (unchosenSide == Side.RIGHT) right - 1 else right
+
+        val opponentBestGold = if (nextLeft == nextRight) {
+            chests[nextLeft]
+        } else {
+            val oppLeftScore = chests[nextLeft] - dp[nextLeft + 1][nextRight]
+            val oppRightScore = chests[nextRight] - dp[nextLeft][nextRight - 1]
+            if (oppLeftScore >= oppRightScore) chests[nextLeft] else chests[nextRight]
+        }
+
+        val sideLabel = if (unchosenSide == Side.LEFT) "Sol uç" else "Sağ uç"
+        return "$sideLabel ($unchosenGold) seçilseydi oyuncu bir sonraki turda $opponentBestGold altınlık sandığı alacaktı."
     }
 }
