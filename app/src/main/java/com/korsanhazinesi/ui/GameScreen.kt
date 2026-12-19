@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlin.math.abs
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -76,14 +78,38 @@ fun GameScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Başlık
-            Text(
-                text = "Korsan Hazinesi",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
+            // Başlık, Geri Al ve Yeniden Başlat
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Korsan Hazinesi",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = viewModel::undoLastMove,
+                        enabled = state.canUndo,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text("↶ Geri Al", fontWeight = FontWeight.SemiBold)
+                    }
+                    TextButton(
+                        onClick = viewModel::restartLevel,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text("↺ Yeniden", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // Bölüm ve Mod Seçicileri
             Row(
@@ -109,7 +135,8 @@ fun GameScreen(
             // Skor Kartları
             ScoreBoard(
                 humanScore = state.humanScore,
-                computerScore = state.computerScore
+                computerScore = state.computerScore,
+                activePlayer = if (state.isGameOver) null else state.currentTurn
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -123,12 +150,25 @@ fun GameScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Kalan Sandık Bilgisi
-            Text(
-                text = "Kalan sandık: ${state.remainingChests.size} / ${state.chests.size}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            // Kalan Sandık ve İlk Başlayan Bilgisi
+            val starterLabel = if (state.startingPlayer == Player.HUMAN) "Oyuncu" else "Bilgisayar"
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Kalan sandık: ${state.remainingChests.size} / ${state.chests.size}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "İlk hamle: $starterLabel",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Medium
+                )
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -274,38 +314,61 @@ private fun LevelSelector(
                 }
             },
             text = {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(4),
-                    modifier = Modifier.height(360.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(200) { index ->
-                        val level = index + 1
-                        val isSelected = level == selectedLevel
-                        val isCompleted = isLevelCompleted(level)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(1, 50, 100, 200).forEach { lvl ->
+                            OutlinedButton(
+                                onClick = {
+                                    showDialog = false
+                                    onLevelSelected(lvl)
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(34.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(text = lvl.toString(), fontSize = 12.sp, maxLines = 1)
+                            }
+                        }
+                    }
 
-                        OutlinedButton(
-                            onClick = {
-                                showDialog = false
-                                onLevelSelected(level)
-                            },
-                            contentPadding = PaddingValues(0.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(
-                                width = if (isSelected) 2.dp else 1.dp,
-                                color = when {
-                                    isSelected -> MaterialTheme.colorScheme.primary
-                                    isCompleted -> MaterialTheme.colorScheme.tertiary
-                                    else -> MaterialTheme.colorScheme.outlineVariant
-                                }
-                            )
-                        ) {
-                            Text(
-                                text = if (isCompleted) "$level ✓" else level.toString(),
-                                fontWeight = if (isSelected || isCompleted) FontWeight.Bold else FontWeight.Normal,
-                                fontSize = 13.sp
-                            )
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(4),
+                        modifier = Modifier.height(330.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(200) { index ->
+                            val level = index + 1
+                            val isSelected = level == selectedLevel
+                            val isCompleted = isLevelCompleted(level)
+
+                            OutlinedButton(
+                                onClick = {
+                                    showDialog = false
+                                    onLevelSelected(level)
+                                },
+                                contentPadding = PaddingValues(0.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(
+                                    width = if (isSelected) 2.dp else 1.dp,
+                                    color = when {
+                                        isSelected -> MaterialTheme.colorScheme.primary
+                                        isCompleted -> MaterialTheme.colorScheme.tertiary
+                                        else -> MaterialTheme.colorScheme.outlineVariant
+                                    }
+                                )
+                            ) {
+                                Text(
+                                    text = if (isCompleted) "$level ✓" else level.toString(),
+                                    fontWeight = if (isSelected || isCompleted) FontWeight.Bold else FontWeight.Normal,
+                                    fontSize = 13.sp
+                                )
+                            }
                         }
                     }
                 }
@@ -361,7 +424,8 @@ private fun ModeSelector(
 @Composable
 private fun ScoreBoard(
     humanScore: Int,
-    computerScore: Int
+    computerScore: Int,
+    activePlayer: Player?
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -370,11 +434,13 @@ private fun ScoreBoard(
         ScoreCard(
             title = "Oyuncu",
             score = humanScore,
+            isActive = activePlayer == Player.HUMAN,
             modifier = Modifier.weight(1f)
         )
         ScoreCard(
             title = "Bilgisayar",
             score = computerScore,
+            isActive = activePlayer == Player.COMPUTER,
             modifier = Modifier.weight(1f)
         )
     }
@@ -384,13 +450,23 @@ private fun ScoreBoard(
 private fun ScoreCard(
     title: String,
     score: Int,
+    isActive: Boolean,
     modifier: Modifier = Modifier
 ) {
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        border = BorderStroke(
+            width = if (isActive) 2.dp else 1.dp,
+            color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        ),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isActive) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
+        )
     ) {
         Column(
             modifier = Modifier
@@ -399,9 +475,10 @@ private fun ScoreCard(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = title,
+                text = if (isActive) "● $title" else title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(4.dp))
             AnimatedContent(
@@ -517,14 +594,21 @@ private fun ChestRow(
             ) {
                 TextButton(
                     onClick = {
-                        coroutineScope.launch { listState.animateScrollToItem(0) }
+                        coroutineScope.launch {
+                            listState.smoothJumpToItem(targetIndex = 0, lastIndex = chests.lastIndex)
+                        }
                     }
                 ) {
                     Text("← Sol uca git")
                 }
                 TextButton(
                     onClick = {
-                        coroutineScope.launch { listState.animateScrollToItem(chests.lastIndex) }
+                        coroutineScope.launch {
+                            listState.smoothJumpToItem(
+                                targetIndex = chests.lastIndex,
+                                lastIndex = chests.lastIndex
+                            )
+                        }
                     }
                 ) {
                     Text("Sağ uca git →")
@@ -636,4 +720,25 @@ private fun ChestItem(
             )
         }
     }
+}
+
+private suspend fun LazyListState.smoothJumpToItem(
+    targetIndex: Int,
+    lastIndex: Int
+) {
+    if (lastIndex < 0) return
+    val clampedTarget = targetIndex.coerceIn(0, lastIndex)
+    val current = firstVisibleItemIndex
+    val jumpThreshold = 8
+    val approachOffset = 5
+
+    if (abs(clampedTarget - current) > jumpThreshold) {
+        val nearIndex = if (clampedTarget > current) {
+            (clampedTarget - approachOffset).coerceAtLeast(0)
+        } else {
+            (clampedTarget + approachOffset).coerceAtMost(lastIndex)
+        }
+        scrollToItem(nearIndex)
+    }
+    animateScrollToItem(clampedTarget)
 }

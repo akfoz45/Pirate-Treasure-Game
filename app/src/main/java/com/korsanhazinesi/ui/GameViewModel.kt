@@ -9,6 +9,7 @@ import com.korsanhazinesi.domain.RandomOpponent
 import com.korsanhazinesi.domain.model.OpponentMode
 import com.korsanhazinesi.domain.model.Player
 import com.korsanhazinesi.domain.model.Side
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,7 +17,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.random.Random
+import com.korsanhazinesi.domain.model.MoveDecision
 import com.korsanhazinesi.domain.model.MoveRecord
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -35,7 +38,18 @@ class GameViewModel(
     private val _uiState = MutableStateFlow(GameUiState())
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
+    private data class UndoSnapshot(
+        val leftIndex: Int,
+        val rightIndex: Int,
+        val humanScore: Int,
+        val computerScore: Int,
+        val lastComputerDecision: MoveDecision?,
+        val moveHistory: List<MoveRecord>
+    )
+
     private var computerTurnJob: Job? = null
+    private var dpPrepareJob: Job? = null
+    private val undoStack = ArrayDeque<UndoSnapshot>()
 
     init {
         viewModelScope.launch {
@@ -70,6 +84,27 @@ class GameViewModel(
 
     fun pickRight() = makeHumanMove(Side.RIGHT)
 
+    fun undoLastMove() {
+        val snapshot = undoStack.removeLastOrNull() ?: return
+        computerTurnJob?.cancel()
+        _uiState.update {
+            it.copy(
+                leftIndex = snapshot.leftIndex,
+                rightIndex = snapshot.rightIndex,
+                humanScore = snapshot.humanScore,
+                computerScore = snapshot.computerScore,
+                currentTurn = Player.HUMAN,
+                isComputerThinking = false,
+                lastComputerDecision = snapshot.lastComputerDecision,
+                isExplanationVisible = false,
+                isGameOver = false,
+                result = null,
+                moveHistory = snapshot.moveHistory,
+                canUndo = undoStack.isNotEmpty()
+            )
+        }
+    }
+
     fun openExplanation() {
         if (_uiState.value.canShowExplanation) {
             _uiState.update { it.copy(isExplanationVisible = true) }
@@ -82,8 +117,15 @@ class GameViewModel(
 
     private fun startLevel(level: Int, mode: OpponentMode) {
         computerTurnJob?.cancel()
+        dpPrepareJob?.cancel()
+        undoStack.clear()
+
         val config = levelGenerator.generate(level)
-        dpOpponent.prepareLevel(config.chests)
+        if (mode == OpponentMode.HARD) {
+            dpPrepareJob = viewModelScope.launch(Dispatchers.Default) {
+                dpOpponent.prepareLevel(config.chests)
+            }
+        }
 
         val currentCompleted = _uiState.value.completedLevelKeys
         _uiState.value = GameUiState(
@@ -101,7 +143,8 @@ class GameViewModel(
             isExplanationVisible = false,
             isGameOver = false,
             result = null,
-            completedLevelKeys = currentCompleted
+            completedLevelKeys = currentCompleted,
+            canUndo = false
         )
 
         if (config.startingPlayer == Player.COMPUTER) {
@@ -112,6 +155,17 @@ class GameViewModel(
     private fun makeHumanMove(side: Side) {
         val state = _uiState.value
         if (!state.canHumanPlay) return
+
+        undoStack.addLast(
+            UndoSnapshot(
+                leftIndex = state.leftIndex,
+                rightIndex = state.rightIndex,
+                humanScore = state.humanScore,
+                computerScore = state.computerScore,
+                lastComputerDecision = state.lastComputerDecision,
+                moveHistory = state.moveHistory
+            )
+        )
 
         val pickedGold = when (side) {
             Side.LEFT -> state.chests[state.leftIndex]
@@ -137,7 +191,8 @@ class GameViewModel(
                 currentTurn = Player.COMPUTER,
                 isGameOver = gameOver,
                 moveHistory = it.moveHistory + newRecord,
-                result = if (gameOver) computeResult(newHumanScore, state.computerScore) else null
+                result = if (gameOver) computeResult(newHumanScore, state.computerScore) else null,
+                canUndo = undoStack.isNotEmpty()
             )
         }
 
@@ -170,12 +225,14 @@ class GameViewModel(
                 OpponentMode.HARD -> dpOpponent
             }
 
-            val decision = strategy.decideMove(
-                chests = state.chests,
-                left = state.leftIndex,
-                right = state.rightIndex,
-                rng = Random.Default
-            )
+            val decision = withContext(Dispatchers.Default) {
+                strategy.decideMove(
+                    chests = state.chests,
+                    left = state.leftIndex,
+                    right = state.rightIndex,
+                    rng = Random.Default
+                )
+            }
 
             val pickedGold = when (decision.chosenSide) {
                 Side.LEFT -> state.chests[state.leftIndex]

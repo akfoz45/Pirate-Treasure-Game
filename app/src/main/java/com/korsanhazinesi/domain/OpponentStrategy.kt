@@ -56,6 +56,7 @@ class DynamicProgrammingOpponent : OpponentStrategy {
     private var cachedChests: List<Int>? = null
     private var cachedDpTable: Array<IntArray>? = null
 
+    @Synchronized
     fun prepareLevel(chests: List<Int>) {
         if (cachedChests != chests) {
             cachedChests = chests.toList()
@@ -83,6 +84,7 @@ class DynamicProgrammingOpponent : OpponentStrategy {
         return dp
     }
 
+    @Synchronized
     override fun decideMove(
         chests: List<Int>,
         left: Int,
@@ -111,14 +113,35 @@ class DynamicProgrammingOpponent : OpponentStrategy {
 
         val chosen = if (leftDiff >= rightDiff) Side.LEFT else Side.RIGHT
         val hint = buildAlternativeHint(chests, dp, left, right, chosen)
+        val subTable = extractDpSubTable(dp, left, right)
 
         return MoveDecision(
             chosenSide = chosen,
             boardSlice = slice,
             leftExpectedDiff = leftDiff,
             rightExpectedDiff = rightDiff,
-            alternativeHint = hint
+            alternativeHint = hint,
+            dpSubTable = subTable
         )
+    }
+
+    private fun extractDpSubTable(
+        dp: Array<IntArray>,
+        left: Int,
+        right: Int,
+        maxSize: Int = MAX_VISIBLE_DP_TABLE_SIZE
+    ): List<List<Int?>>? {
+        val len = right - left + 1
+        if (len > maxSize) return null
+        return List(len) { i ->
+            List(len) { j ->
+                if (i <= j) dp[left + i][left + j] else null
+            }
+        }
+    }
+
+    companion object {
+        const val MAX_VISIBLE_DP_TABLE_SIZE = 12
     }
 
     private fun buildAlternativeHint(

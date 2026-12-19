@@ -1,6 +1,5 @@
 package com.korsanhazinesi.ui.theme
 
-import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -12,32 +11,55 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = WarmGoldDark,
+    onPrimary = OnWarmGoldDark,
+    primaryContainer = DeepGoldContainer,
+    onPrimaryContainer = OnDeepGoldContainer,
+    secondary = OceanSkyDark,
+    onSecondary = OnOceanSkyDark,
+    secondaryContainer = DeepNavyContainer,
+    onSecondaryContainer = OnDeepNavyContainer,
+    tertiary = EmeraldDark,
+    onTertiary = OnEmeraldDark,
+    tertiaryContainer = DeepEmeraldContainer,
+    onTertiaryContainer = OnDeepEmeraldContainer,
+    background = DeepSeaBackground,
+    onBackground = OnDeepSea,
+    surface = DeepSeaSurface,
+    onSurface = OnDeepSea,
+    surfaceVariant = DeepSeaSurfaceVariant,
+    onSurfaceVariant = OnDeepSeaSurfaceVariant,
+    outline = DeepSeaOutline,
+    outlineVariant = DeepSeaOutlineVariant
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    primary = OceanNavy,
+    onPrimary = OnOceanNavy,
+    primaryContainer = OceanMist,
+    onPrimaryContainer = OnOceanMist,
+    secondary = AntiqueGold,
+    onSecondary = OnAntiqueGold,
+    secondaryContainer = SoftGoldContainer,
+    onSecondaryContainer = OnSoftGoldContainer,
+    tertiary = TreasureEmerald,
+    onTertiary = OnTreasureEmerald,
+    tertiaryContainer = SoftEmeraldContainer,
+    onTertiaryContainer = OnSoftEmeraldContainer,
+    background = ParchmentBackground,
+    onBackground = OnParchment,
+    surface = ParchmentSurface,
+    onSurface = OnParchment,
+    surfaceVariant = ParchmentSurfaceVariant,
+    onSurfaceVariant = OnParchmentSurfaceVariant,
+    outline = ParchmentOutline,
+    outlineVariant = ParchmentOutlineVariant
 )
 
 @Composable
 fun KorsanHazinesiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {

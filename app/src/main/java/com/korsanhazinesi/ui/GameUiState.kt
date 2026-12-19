@@ -29,6 +29,7 @@ data class GameUiState(
     val moveHistory: List<MoveRecord> = emptyList(),
     val isHistoryVisible: Boolean = false,
     val completedLevelKeys: Set<String> = emptySet(),
+    val canUndo: Boolean = false,
 ) {
     val remainingChests: List<Int>
         get() = if (leftIndex in chests.indices && rightIndex in chests.indices && leftIndex <= rightIndex) {

@@ -23,6 +23,13 @@ class CoreAlgorithmsTest {
         assertEquals(6, decision.rightExpectedDiff)
         assertEquals(Side.RIGHT, decision.chosenSide)
         assertEquals(listOf(4, 8, 1, 3), decision.boardSlice)
+
+        val table = decision.dpSubTable!!
+        assertEquals(4, table.size)
+        assertEquals(6, table[0][3])
+        assertEquals(6, table[1][3])
+        assertEquals(-3, table[0][2])
+        assertEquals(null, table[2][1])
     }
 
     @Test

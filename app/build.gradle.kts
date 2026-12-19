@@ -58,7 +58,4 @@ dependencies {
 
     // ViewModel + Compose entegrasyonu (StateFlow toplamak için)
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-
-    // Birim testler (CoreAlgorithmsTest)
-    testImplementation("junit:junit:4.13.2")
 }

@@ -21,7 +21,8 @@ data class MoveDecision(
     val boardSlice: List<Int>,
     val leftExpectedDiff: Int?,
     val rightExpectedDiff: Int?,
-    val alternativeHint: String? = null
+    val alternativeHint: String? = null,
+    val dpSubTable: List<List<Int?>>? = null
 )
 
 data class MoveRecord(
