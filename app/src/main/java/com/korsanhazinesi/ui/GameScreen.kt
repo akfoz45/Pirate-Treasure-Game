@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -141,6 +142,7 @@ fun GameScreen(
                 if (state.remainingChests.isNotEmpty()) {
                     ChestRow(
                         chests = state.remainingChests,
+                        resetKey = state.level to state.mode,
                         canHumanPlay = state.canHumanPlay,
                         onPickLeft = viewModel::pickLeft,
                         onPickRight = viewModel::pickRight
@@ -492,12 +494,17 @@ private fun StatusBanner(
 @Composable
 private fun ChestRow(
     chests: List<Int>,
+    resetKey: Any,
     canHumanPlay: Boolean,
     onPickLeft: () -> Unit,
     onPickRight: () -> Unit
 ) {
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(resetKey) {
+        listState.scrollToItem(0)
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -543,6 +550,7 @@ private fun ChestRow(
                     modifier = Modifier.animateItem(),
                     gold = gold,
                     isSelectable = isSelectable,
+                    isClickable = isSelectable && canHumanPlay,
                     edgeLabel = when {
                         isLeftEdge && isRightEdge -> "SON"
                         isLeftEdge -> "SOL"
@@ -550,7 +558,6 @@ private fun ChestRow(
                         else -> null
                     },
                     onClick = {
-                        if (!canHumanPlay) return@ChestItem
                         when {
                             isLeftEdge -> onPickLeft()
                             isRightEdge -> onPickRight()
@@ -566,6 +573,7 @@ private fun ChestRow(
 private fun ChestItem(
     gold: Int,
     isSelectable: Boolean,
+    isClickable: Boolean,
     edgeLabel: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -587,7 +595,7 @@ private fun ChestItem(
             .width(84.dp)
             .height(112.dp)
             .alpha(if (isSelectable) 1f else 0.55f)
-            .clickable(enabled = isSelectable, onClick = onClick),
+            .clickable(enabled = isClickable, onClick = onClick),
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(if (isSelectable) 2.dp else 1.dp, borderColor),
         colors = CardDefaults.cardColors(containerColor = containerColor)

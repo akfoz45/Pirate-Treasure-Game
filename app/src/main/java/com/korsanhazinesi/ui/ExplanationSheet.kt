@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -24,13 +25,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.korsanhazinesi.domain.model.MoveDecision
 import com.korsanhazinesi.domain.model.Side
+import com.korsanhazinesi.ui.components.TreasureChestIcon
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,8 +43,20 @@ fun ExplanationSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
     val leftGold = decision.boardSlice.firstOrNull()
     val rightGold = decision.boardSlice.lastOrNull()
+
+    LaunchedEffect(decision) {
+        if (decision.boardSlice.isNotEmpty()) {
+            val targetIndex = when (decision.chosenSide) {
+                Side.LEFT -> 0
+                Side.RIGHT -> decision.boardSlice.lastIndex
+            }
+            listState.scrollToItem(targetIndex)
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -80,7 +96,32 @@ fun ExplanationSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            if (decision.boardSlice.size > 6) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    TextButton(
+                        onClick = {
+                            coroutineScope.launch { listState.animateScrollToItem(0) }
+                        }
+                    ) {
+                        Text("← Sol uca git")
+                    }
+                    TextButton(
+                        onClick = {
+                            coroutineScope.launch {
+                                listState.animateScrollToItem(decision.boardSlice.lastIndex)
+                            }
+                        }
+                    ) {
+                        Text("Sağ uca git →")
+                    }
+                }
+            }
+
             LazyRow(
+                state = listState,
                 contentPadding = PaddingValues(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -116,7 +157,10 @@ fun ExplanationSheet(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.SpaceEvenly
                         ) {
-                            Text(text = "🧰", fontSize = 22.sp)
+                            TreasureChestIcon(
+                                size = 28.dp,
+                                isHighlighted = isChosen
+                            )
                             Text(
                                 text = gold.toString(),
                                 style = MaterialTheme.typography.titleMedium,
