@@ -4,6 +4,7 @@ import com.korsanhazinesi.domain.model.MoveDecision
 import com.korsanhazinesi.domain.model.Side
 import kotlin.random.Random
 
+// Strategy Design Pattern
 fun interface OpponentStrategy {
     fun decideMove(
         chests: List<Int>,
@@ -51,6 +52,8 @@ class GreedyOpponent : OpponentStrategy {
     }
 }
 
+
+//Tabulation (Bottom-Up)
 class DynamicProgrammingOpponent : OpponentStrategy {
 
     private var cachedChests: List<Int>? = null
@@ -75,6 +78,8 @@ class DynamicProgrammingOpponent : OpponentStrategy {
         for (len in 2..n) {
             for (l in 0..(n - len)) {
                 val r = l + len - 1
+
+                //dp[l][r] = max(chests[l] - dp[l+1][r], chests[r] - dp[l][r-1])
                 val pickLeftDiff = chests[l] - dp[l + 1][r]
                 val pickRightDiff = chests[r] - dp[l][r - 1]
                 dp[l][r] = maxOf(pickLeftDiff, pickRightDiff)
